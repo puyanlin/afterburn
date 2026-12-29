@@ -1,0 +1,91 @@
+# afterburn
+
+**Plan limit used up? Type `afterburn` and carry on, on the API credits your plan already includes.**
+
+[繁體中文](#繁體中文)
+
+Claude Max, Ultra and Team plans include [monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers). They cover the Claude Agent SDK but not Claude Code, and they expire every month. afterburn is a small terminal agent on the official [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) that spends them on the work you were already doing.
+
+```
+Picking up: Fix the login redirect
+Enter = carry on from where the limit hit · or type · /new = start fresh · /help
+› 
+● Bash gh pr checks 42
+  All checks were successful
+The redirect is fixed and the checks pass.
+— $0.42 · 38s
+burned $0.42 today $1.26 │ left $78.74/$100 ████████░░ │ opus-5-6 auto
+› 
+```
+
+- **Nothing to explain twice.** It opens a copy of this folder's latest Claude Code conversation, with your `CLAUDE.md`, memory, skills, MCP servers, hooks and permission mode. When your plan resets, `claude --resume` takes you back with everything that was done.
+- **Burned and left, always on screen.** Per reply, this run, today, and what remains.
+- **It cannot spend the wrong money.** Before the first message it checks that your key is the one in use, and stops if not. Opening a conversation costs nothing.
+- **It stops in time.** By default it keeps a $10 reserve for your other apps on the same credits.
+
+## Install
+
+Node.js 22 or newer. Tested on macOS; on Linux, put the key in `AFTERBURN_API_KEY`.
+
+```bash
+npm install -g github:puyanlin/afterburn
+afterburn setup
+```
+
+`setup` asks for an API key from the Console organization that receives your credits, checks it (free), and keeps it in the macOS keychain. It also adds a `StopFailure` hook to Claude's settings, so you get a notification when the plan limit hits; a copy of the old settings is kept beside it. `--no-hook` skips that. `afterburn uninstall` removes both.
+
+> Once included credits are gone, requests use credits you **purchased**, if there are any. For a hard limit, create the key in its own workspace with a [spend limit](https://platform.claude.com/docs/en/manage-claude/workspaces#setting-workspace-limits).
+
+## Use
+
+| | |
+|---|---|
+| `afterburn` | pick up this folder's latest conversation |
+| `afterburn "do this"` | same, and start right away |
+| `afterburn new` | a fresh conversation |
+| `afterburn list`, `--resume ID` | pick another one |
+| `afterburn cost` | burned and left |
+| `--model`, `--effort`, `--mode`, `--all` | override your settings; `--all` spends the reserve too |
+
+Inside: Esc stops the work, Shift+Tab changes the permission mode, `/help` lists the rest.
+
+## How "left" works
+
+Anthropic has no API that reports the remaining balance, so afterburn takes a reading and subtracts what it spent since. Costs are the SDK's estimates, not your bill. Two ways to give it a reading:
+
+- `afterburn balance 82.50`, copied from the Console's [Billing](https://platform.claude.com/spending/billing) page.
+- `afterburn setup --balance-file PATH`, a JSON file that something of yours keeps up to date:
+
+  ```json
+  { "read_at": "2026-01-01T09:00:00Z", "remaining_usd": 82.5, "granted_usd": 100, "expires_at": "2026-01-24T00:00:00Z" }
+  ```
+
+Spending by other apps in the organization shows up at the next reading. Without a reading there is no reserve to keep: afterburn says "unknown" and does not cap itself.
+
+Settings and the spending log are in `~/.config/afterburn`. Nothing is sent anywhere except to the Claude API.
+
+## Development
+
+`npm test` runs everything against a fake API in a pseudo-terminal, so it costs nothing (needs Python 3).
+
+MIT. Independent project, not affiliated with Anthropic. Powered by Claude.
+
+---
+
+## 繁體中文
+
+**用量用完了？打 `afterburn`，用方案送的 API 額度接著做。**
+
+Claude Max、Ultra、Team 每月送的 API credit 不能用在 Claude Code，但可以用在 Agent SDK，沒用完也不累積。afterburn 是建在官方 Agent SDK 上的小型終端機 agent，讓這筆額度接手你做到一半的事。
+
+- **不用重講一遍**：自動接續這個資料夾最近的對話，`CLAUDE.md`、記憶、skill、MCP、hook、權限模式都沿用。用量恢復後，用 `claude --resume` 接回去。
+- **燒多少、剩多少一直在畫面上**：每次回覆、本次、今天、剩餘。
+- **不會花錯錢**：送出第一句話前先確認用的是你的 key，不對就停。打開對話不花錢。
+- **會停手**：預設留 $10 給同一筆額度上的其他程式。
+
+```bash
+npm install -g github:puyanlin/afterburn
+afterburn setup
+```
+
+官方沒有查餘額的 API，所以「剩多少」＝最近一次讀到的餘額，減掉 afterburn 之後花的。用 `afterburn balance 82.50` 手動校正，或用 `--balance-file` 指定一個會自動更新的 JSON 檔。沒有讀數時會顯示「不明」，也不會自動停手；要硬上限，請把 key 建在獨立的 workspace 並設花費上限。

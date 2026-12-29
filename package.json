@@ -1,0 +1,38 @@
+{
+  "name": "@puyanlin/afterburn",
+  "version": "0.1.0",
+  "description": "Keep working from your terminal on your included Claude API credits when your plan limit is used up. Shows what you burned and what is left.",
+  "type": "module",
+  "bin": {
+    "afterburn": "bin/afterburn.mjs"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/puyanlin/afterburn.git"
+  },
+  "keywords": [
+    "claude",
+    "claude-agent-sdk",
+    "anthropic",
+    "cli",
+    "api-credits",
+    "coding-agent"
+  ],
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358"
+  },
+  "devDependencies": {
+    "@xterm/headless": "^6.0.0"
+  }
+}
