@@ -14,7 +14,8 @@ const { choose, claim, markClosed, noteLimit, release, waiting, withHook, withou
 const { Meter, childEnv, pickAnswer } = await import('../src/chat.mjs');
 const { commentBody, describePr, insideOnly } = await import('../src/review.mjs');
 const { PasteFilter } = await import('../src/screen.mjs');
-const { clean, cut, width, writeJson } = await import('../src/util.mjs');
+const util = await import('../src/util.mjs');
+const { clean, cut, width, writeJson } = util;
 const { toolDetail } = await import('../src/render.mjs');
 
 const now = new Date('2026-12-30T12:00:00+08:00');
@@ -43,6 +44,18 @@ test('the newest reading wins; old and expired readings say so', () => {
   assert.equal(b.expired, true);
   assert.equal(money.spendable(b, 10), Infinity);
   assert.match(money.leftText(b), /unknown/);
+});
+
+test('the reserve can be changed, keeps other settings, and refuses what is not an amount', () => {
+  writeFileSync(util.file('config.json'), '{"lang":"en","balanceFile":"/x"}');
+  assert.equal(util.loadConfig().reserveUsd, 10);
+  for (const [text, n] of [['20', 20], ['$7.50', 7.5], ['0', 0]]) {
+    assert.equal(money.setReserve(text), true);
+    assert.deepEqual(util.loadConfig(), { reserveUsd: n, lang: 'en', balanceFile: '/x' });
+  }
+  for (const bad of [undefined, '', '$', '-1', 'abc', 'Infinity']) assert.equal(money.setReserve(bad), false);
+  assert.equal(util.loadConfig().reserveUsd, 0);
+  writeFileSync(util.file('config.json'), '{}');
 });
 
 test('a broken ledger line does not lose the rest', () => {

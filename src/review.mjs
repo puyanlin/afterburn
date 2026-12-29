@@ -137,7 +137,7 @@ function comment(pr, body) {
 
 export async function review({ key, targets, watch, yes, dryRun, all, model, effort }) {
   const config = loadConfig();
-  const reserve = all ? 0 : config.reserveUsd;
+  const reserve = () => (all ? 0 : loadConfig().reserveUsd);
   const use = { key, model: model ?? config.reviewModel ?? 'sonnet', effort: effort ?? config.reviewEffort ?? 'medium' };
   const perPr = config.reviewMaxUsd ?? 2;
   const tried = new Set();
@@ -170,7 +170,7 @@ export async function review({ key, targets, watch, yes, dryRun, all, model, eff
     } else if (!watch) console.log(t('No failed automatic reviews to stand in for.', '沒有需要補審的 PR。'));
 
     for (const pr of prs) {
-      const budget = Math.min(perPr, spendable(balance(), reserve));
+      const budget = Math.min(perPr, spendable(balance(), reserve()));
       if (budget <= 0) { console.log(`${c.red(t('Stopped at the reserve.', '到保留額度，停手。'))}\n${report(spent)}`); return 1; }
       const release = claimReview(pr);
       tried.add(pr.url + pr.sha);

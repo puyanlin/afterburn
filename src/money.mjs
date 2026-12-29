@@ -57,6 +57,19 @@ export function spendable(b, reserve) {
   return b && !b.expired ? b.left - reserve : Infinity;
 }
 
+/** Saves how much to leave for other apps. false when it is not an amount. */
+export function setReserve(text) {
+  const digits = String(text ?? '').trim().replace(/^\$/, '');
+  const n = Number(digits);
+  if (!digits || !Number.isFinite(n) || n < 0) return false;
+  writeJson(file('config.json'), { ...readJson(file('config.json'), {}), reserveUsd: n });
+  return true;
+}
+
+export const reserveText = (n = loadConfig().reserveUsd) => (n > 0
+  ? t(`Stops with ${usd(n)} left.`, `剩 ${usd(n)} 時會停手，留給其他程式。`)
+  : t('Keeps no reserve: burns to zero.', '不保留，會用到 0。'));
+
 export function bar(left, granted, cells = 10) {
   const full = Math.max(0, Math.min(cells, Math.round((left / granted) * cells)));
   return '█'.repeat(full) + '░'.repeat(cells - full);
@@ -73,7 +86,6 @@ export function leftText(b) {
 
 export function report(sessionSpent, now = new Date()) {
   const b = balance(now);
-  const { reserveUsd } = loadConfig();
   const when = (d) => d.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
   const lines = [];
   if (sessionSpent != null) lines.push(`${t('This run ', '本次燒掉')}  ${usd(sessionSpent)}`);
@@ -84,7 +96,7 @@ export function report(sessionSpent, now = new Date()) {
       `Console balance read ${when(b.readAt)}, minus what afterburn spent since. Other apps on the same organization show up at the next reading.`,
       `Console 餘額讀於 ${when(b.readAt)}，再扣掉 afterburn 之後花的；同組織其他程式的花費，要到下次讀取才會算進來。`)));
     if (b.expiresAt) lines.push(c.dim(`${t('Expires', '到期')} ${when(b.expiresAt)}`));
-    lines.push(c.dim(t(`Stops at a reserve of ${usd(reserveUsd)}.`, `剩 ${usd(reserveUsd)} 時會停手，留給其他程式。`)));
+    lines.push(c.dim(`${reserveText()} ${t('Change it: afterburn reserve 20', '要改：afterburn reserve 20')}`));
   }
   return lines.join('\n');
 }

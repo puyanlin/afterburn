@@ -104,6 +104,18 @@ test('stops at the reserve; saying no stops the command', { timeout: 120000 }, a
     p.type('more\r');
     await p.see(/down to the \$10\.00 reserve/);
     assert.equal(api.requests.length, n);
+    p.type('/reserve 5\r');
+    await p.see(/Stops with \$5\.00 left\. Applies when you reopen/);
+    p.type('/exit\r');
+    await p.exit;
+    p = run(root, api, ['new', 'again']);
+    await p.see(/fine/);
+    p.type('/reserve 50\r');
+    await p.see(/Stops with \$50\.00 left\.(?! Applies)/);
+    const m = api.requests.length;
+    p.type('more\r');
+    await p.see(/down to the \$50\.00 reserve/);
+    assert.equal(api.requests.length, m);
     p.type('/exit\r');
     await p.exit;
     p = run(root, api, ['new']);

@@ -21,7 +21,7 @@ burned $0.42 today $1.26 │ left $78.74/$100 ████████░░ │
 - **Nothing to explain twice.** It opens a copy of this folder's latest Claude Code conversation, with your `CLAUDE.md`, memory, skills, MCP servers, hooks and permission mode. When your plan resets, `claude --resume` takes you back with everything that was done.
 - **Burned and left, always on screen.** Per reply, this run, today, and what remains.
 - **It cannot spend the wrong money.** Before the first message it checks that your key is the one in use, and stops if not. Opening a conversation costs nothing.
-- **It stops in time.** By default it keeps a $10 reserve for your other apps on the same credits.
+- **It stops in time.** It keeps a reserve for your other apps on the same credits: $10 unless you say otherwise (`afterburn reserve 20`, or `0` for none).
 - **Many sessions at once.** Every conversation the limit stops is queued. Each window takes a different one, and all windows count against the same balance.
 - **PR reviews keep going.** Automatic reviews on a plan token stop with the plan. `afterburn review` stands in for them.
 
@@ -49,6 +49,7 @@ afterburn setup
 | `afterburn list`, `--resume ID` | pick another one |
 | `afterburn review` | stand in for failed automatic PR reviews |
 | `afterburn cost` | burned and left |
+| `afterburn reserve 20` | stop with this much left; `/reserve 20` inside |
 | `--model`, `--effort`, `--mode`, `--all` | override your settings; `--all` spends the reserve too |
 
 Inside: Esc stops the work, Shift+Tab changes the permission mode, `/help` lists the rest.
@@ -57,7 +58,7 @@ Inside: Esc stops the work, Shift+Tab changes the permission mode, `/help` lists
 
 When the limit hits, every open conversation stops. The hook notes each one, and afterburn tells you how many are still waiting: open a tab per conversation and run `afterburn next`. A conversation goes to one window only, and goes back in the queue if you close it unused. Conversations that carried on by themselves drop out.
 
-Windows see each other's finished turns, so together they can pass the reserve by what is still in progress. (Without the hook there is no queue; `afterburn` still picks up the latest conversation.)
+A higher reserve applies to open windows from their next message; a lower one when you reopen them. Windows see each other's finished turns, so together they can pass the reserve by what is still in progress. (Without the hook there is no queue; `afterburn` still picks up the latest conversation.)
 
 ## Pull request reviews
 
@@ -101,7 +102,7 @@ Claude Max、Ultra、Team 每月送的 API credit 不能用在 Claude Code，但
 - **不用重講一遍**：自動接續這個資料夾最近的對話，`CLAUDE.md`、記憶、skill、MCP、hook、權限模式都沿用。用量恢復後，用 `claude --resume` 接回去。
 - **燒多少、剩多少一直在畫面上**：每次回覆、本次、今天、剩餘。
 - **不會花錯錢**：送出第一句話前先確認用的是你的 key，不對就停。打開對話不花錢。
-- **會停手**：預設留 $10 給同一筆額度上的其他程式。
+- **會停手**：預設留 $10 給同一筆額度上的其他程式，用 `afterburn reserve 20` 改，`0` 就是用到完。對話中也能打 `/reserve 20`：調高馬上生效，調低要重開才生效。
 - **多個 session**：被用量卡住的對話會排隊，每開一個分頁打 `afterburn next` 就接下一個，不會重複；所有視窗一起算額度。
 - **PR 審查不停擺**：`afterburn review` 找出自動審查失敗的 PR，用唯讀的陽春版補審，再用 `gh` 留一則留言。加 `--watch` 會每 5 分鐘自動看一次。
 

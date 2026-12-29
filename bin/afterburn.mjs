@@ -8,7 +8,7 @@ import { chat } from '../src/chat.mjs';
 import { choose, editHook, noteLimit, notify, recent, release, waiting, settingsPath, withHook, withoutHook } from '../src/handoff.mjs';
 import { checkKey, deleteKey, getKey, keyProblem, saveKey } from '../src/key.mjs';
 import { review } from '../src/review.mjs';
-import { report, setBalance } from '../src/money.mjs';
+import { report, reserveText, setBalance, setReserve } from '../src/money.mjs';
 import { c, file, loadConfig, readJson, t, writeJson } from '../src/util.mjs';
 
 const HELP = () => t(`afterburn — keep working on your Claude API credits when the plan limit is used up
@@ -23,9 +23,9 @@ const HELP = () => t(`afterburn — keep working on your Claude API credits when
       --watch               keep looking every 5 minutes; --yes do not ask; --dry-run do not post
   afterburn cost            burned and left
   afterburn balance 82.50   tell it what the Console shows
+  afterburn reserve 20      stop with this much left (default 10; 0 = burn it all)
   afterburn setup           API key, and a notification when the limit hits
       --balance-file PATH   a JSON file something else keeps up to date
-      --reserve USD         stop with this much left (default 10)
       --no-hook             leave Claude's settings alone
   afterburn uninstall       remove the key and the hook
 
@@ -42,9 +42,9 @@ const HELP = () => t(`afterburn — keep working on your Claude API credits when
       --watch               每 5 分鐘看一次；--yes 不用問；--dry-run 只看不留言
   afterburn cost            燒多少、剩多少
   afterburn balance 82.50   告訴它 Console 上顯示的餘額
+  afterburn reserve 20      剩這麼多就停手（預設 10；0 = 用到完）
   afterburn setup           設定 API key，以及用量用完時的通知
       --balance-file 路徑   由其他程式更新的餘額 JSON 檔
-      --reserve 金額        剩這麼多就停手（預設 10）
       --no-hook             不動 Claude 的設定
   afterburn uninstall       移除 key 和通知
 
@@ -63,12 +63,8 @@ function askHidden(label) {
 }
 
 async function setup(o) {
+  if (o.reserve !== undefined && !setReserve(o.reserve)) throw new Error('--reserve 20');
   const config = readJson(file('config.json'), {});
-  if (o.reserve !== undefined) {
-    const n = Number(o.reserve);
-    if (!o.reserve.trim() || !(n >= 0)) throw new Error('--reserve 10');
-    config.reserveUsd = n;
-  }
   if (o['balance-file']) {
     const path = resolve(o['balance-file']);
     if (!Number.isFinite(readJson(path)?.remaining_usd)) throw new Error(t(`${path} has no remaining_usd`, `${path} 裡沒有 remaining_usd`));
@@ -135,6 +131,9 @@ async function main() {
       setBalance(n);
       return console.log(report(null));
     }
+    case 'reserve':
+      if (rest[0] !== undefined && !setReserve(rest[0])) throw new Error('afterburn reserve 20');
+      return console.log(reserveText());
     case 'list': {
       for (const s of await waiting()) console.log(`${s.id}  ${c.yellow(t('stopped by the limit', '用量用完停下'))}  ${s.title}  ${c.dim(s.cwd)}`);
       for (const s of await recent(cwd)) console.log(`${s.id}  ${c.dim(new Date(s.at).toLocaleString())}  ${s.title}`);

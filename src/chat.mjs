@@ -1,7 +1,7 @@
 // One interactive conversation, paid by the API key.
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { markClosed, markOpen, release, waiting } from './handoff.mjs';
-import { balance, leftText, record, report, setBalance, spendable, spentToday } from './money.mjs';
+import { balance, leftText, record, report, setBalance, spendable, spentToday, reserveText, setReserve } from './money.mjs';
 import { Markdown, resultPreview, toolDetail, toolLine } from './render.mjs';
 import { stalledReviews } from './review.mjs';
 import { Screen } from './screen.mjs';
@@ -41,7 +41,9 @@ export function pickAnswer(text, question) {
 }
 
 export async function chat({ key, cwd, resume, limited, title, firstPrompt, model, effort, mode, all, session }) {
-  const reserve = all ? 0 : loadConfig().reserveUsd;
+  // The SDK's own cap is fixed at the start, so a higher reserve applies at once and a lower one next time.
+  const startReserve = loadConfig().reserveUsd;
+  const reserve = () => (all ? 0 : Math.max(startReserve, loadConfig().reserveUsd));
   const meter = new Meter();
   const md = new Markdown();
   const outbox = [];
@@ -72,10 +74,10 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
     }
   }
 
-  const limit = spendable(balance(), reserve);
+  const limit = spendable(balance(), reserve());
   if (limit <= 0) {
     if (session) release(session);
-    console.log(`${report(null)}\n${c.red(t('Nothing left to burn above the reserve.', '已經到保留額度，不再燒了。'))} ${c.dim(t('--all uses the reserve too.', '加 --all 可以連保留的也用掉。'))}`);
+    console.log(`${report(null)}\n${c.red(t('Nothing left to burn above the reserve.', '已經到保留額度，不再燒了。'))} ${c.dim(t('--all uses it this once; afterburn reserve 0 changes it for good.', '加 --all 這次連保留的也用；afterburn reserve 0 可改設定。'))}`);
     return 1;
   }
 
@@ -120,7 +122,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
   const ticker = setInterval(() => {
     status();
     // Other windows spend from the same balance while this one works.
-    if (busy && !capped && spendable(balance(), reserve) <= 0) {
+    if (busy && !capped && spendable(balance(), reserve()) <= 0) {
       capped = true;
       screen.print(c.red(t('The windows together reached the reserve.', '幾個視窗加起來已經到保留額度了。')));
       stop();
@@ -168,8 +170,8 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
 
   function send(text) {
     const now = balance();
-    if (spendable(now, reserve) <= 0) {
-      screen.print(c.red(t(`Stopped: down to the ${usd(reserve)} reserve. Restart with --all to use it.`, `停手：只剩保留的 ${usd(reserve)}。要用掉的話，離開後加 --all 重開。`)));
+    if (spendable(now, reserve()) <= 0) {
+      screen.print(c.red(t(`Stopped: down to the ${usd(reserve())} reserve. To use it, /reserve 0 (or less than now), then reopen.`, `停手：只剩保留的 ${usd(reserve())}。要繼續用，先打 /reserve 0（或比現在低的金額），再離開重開。`)));
       return;
     }
     started = true;
@@ -206,14 +208,20 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
     switch (cmd) {
       case '/exit': case '/quit': return leave();
       case '/help': return screen.print(t(
-        '/new  start fresh\n/cost  burned and left\n/balance 82.50  correct what is left\n/model NAME   /effort low…max   /mode default|acceptEdits|auto|plan (Shift+Tab)\n/exit\nEsc stops the work. Your own skills and /commands work here too.',
-        '/new  開新對話\n/cost  燒多少、剩多少\n/balance 82.50  校正剩餘金額\n/model 名稱   /effort low…max   /mode default|acceptEdits|auto|plan（Shift+Tab 切換）\n/exit  離開\nEsc 中斷工作。你平常的 skill 和 /指令也能用。'));
+        '/new  start fresh\n/cost  burned and left\n/balance 82.50  correct what is left\n/reserve 20  stop with this much left\n/model NAME   /effort low…max   /mode default|acceptEdits|auto|plan (Shift+Tab)\n/exit\nEsc stops the work. Your own skills and /commands work here too.',
+        '/new  開新對話\n/cost  燒多少、剩多少\n/balance 82.50  校正剩餘金額\n/reserve 20  剩多少就停手\n/model 名稱   /effort low…max   /mode default|acceptEdits|auto|plan（Shift+Tab 切換）\n/exit  離開\nEsc 中斷工作。你平常的 skill 和 /指令也能用。'));
       case '/cost': return screen.print(report(meter.spent));
       case '/balance': {
         const n = Number(arg?.replace('$', ''));
         if (!arg || !(n >= 0)) return screen.print('/balance 82.50');
         setBalance(n, balance()?.granted);
         return status();
+      }
+      case '/reserve': {
+        if (arg && !setReserve(arg)) return screen.print('/reserve 20');
+        const saved = loadConfig().reserveUsd;
+        const later = arg && (all || saved < startReserve);
+        return screen.print(reserveText(saved) + (later ? c.yellow(t(' Applies when you reopen afterburn.', '下次打開 afterburn 才生效。')) : ''));
       }
       case '/new': resume = null; return send('/clear');
       case '/model':
