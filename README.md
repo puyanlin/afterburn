@@ -22,6 +22,8 @@ burned $0.42 today $1.26 │ left $78.74/$100 ████████░░ │
 - **Burned and left, always on screen.** Per reply, this run, today, and what remains.
 - **It cannot spend the wrong money.** Before the first message it checks that your key is the one in use, and stops if not. Opening a conversation costs nothing.
 - **It stops in time.** By default it keeps a $10 reserve for your other apps on the same credits.
+- **Many sessions at once.** Every conversation the limit stops is queued. Each window takes a different one, and all windows count against the same balance.
+- **PR reviews keep going.** Automatic reviews on a plan token stop with the plan. `afterburn review` stands in for them.
 
 ## Install
 
@@ -43,11 +45,29 @@ afterburn setup
 | `afterburn` | pick up this folder's latest conversation |
 | `afterburn "do this"` | same, and start right away |
 | `afterburn new` | a fresh conversation |
+| `afterburn next` | the next conversation the limit stopped, in any folder |
 | `afterburn list`, `--resume ID` | pick another one |
+| `afterburn review` | stand in for failed automatic PR reviews |
 | `afterburn cost` | burned and left |
 | `--model`, `--effort`, `--mode`, `--all` | override your settings; `--all` spends the reserve too |
 
 Inside: Esc stops the work, Shift+Tab changes the permission mode, `/help` lists the rest.
+
+## Several sessions
+
+When the limit hits, every open conversation stops. The hook notes each one, and afterburn tells you how many are still waiting: open a tab per conversation and run `afterburn next`. A conversation goes to one window only, and goes back in the queue if you close it unused. Conversations that carried on by themselves drop out.
+
+Windows see each other's finished turns, so together they can pass the reserve by what is still in progress. (Without the hook there is no queue; `afterburn` still picks up the latest conversation.)
+
+## Pull request reviews
+
+`afterburn review` needs the [GitHub CLI](https://cli.github.com). It finds your own open PRs where a check with "review" in its name failed on the latest commit, asks once, then reviews each and leaves one comment.
+
+- `afterburn review URL` or a number: that PR, failed check or not.
+- `--watch`: look again every 5 minutes and review without asking. `--yes`: do not ask. `--dry-run`: print, do not post.
+- It is deliberately plain: one comment, no inline notes, and it does not turn the failed check green.
+- It only reads. The PR is checked out into a temporary folder, the model gets Read, Grep and Glob inside that folder, and nothing from the PR is run.
+- Defaults: Sonnet, medium effort, at most $2 per PR. Change with `--model`, `--effort`, or `reviewModel`, `reviewEffort`, `reviewMaxUsd` in the config file.
 
 ## How "left" works
 
@@ -82,6 +102,8 @@ Claude Max、Ultra、Team 每月送的 API credit 不能用在 Claude Code，但
 - **燒多少、剩多少一直在畫面上**：每次回覆、本次、今天、剩餘。
 - **不會花錯錢**：送出第一句話前先確認用的是你的 key，不對就停。打開對話不花錢。
 - **會停手**：預設留 $10 給同一筆額度上的其他程式。
+- **多個 session**：被用量卡住的對話會排隊，每開一個分頁打 `afterburn next` 就接下一個，不會重複；所有視窗一起算額度。
+- **PR 審查不停擺**：`afterburn review` 找出自動審查失敗的 PR，用唯讀的陽春版補審，再用 `gh` 留一則留言。加 `--watch` 會每 5 分鐘自動看一次。
 
 ```bash
 npm install -g github:puyanlin/afterburn

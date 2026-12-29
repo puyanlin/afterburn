@@ -1,6 +1,6 @@
 {
   "name": "@puyanlin/afterburn",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Keep working from your terminal on your included Claude API credits when your plan limit is used up. Shows what you burned and what is left.",
   "type": "module",
   "bin": {

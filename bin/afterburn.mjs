@@ -5,8 +5,9 @@ import readline from 'node:readline';
 import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { chat } from '../src/chat.mjs';
-import { choose, editHook, noteLimit, notify, recent, settingsPath, withHook, withoutHook } from '../src/handoff.mjs';
+import { choose, editHook, noteLimit, notify, recent, release, waiting, settingsPath, withHook, withoutHook } from '../src/handoff.mjs';
 import { checkKey, deleteKey, getKey, keyProblem, saveKey } from '../src/key.mjs';
+import { review } from '../src/review.mjs';
 import { report, setBalance } from '../src/money.mjs';
 import { c, file, loadConfig, readJson, t, writeJson } from '../src/util.mjs';
 
@@ -15,7 +16,11 @@ const HELP = () => t(`afterburn — keep working on your Claude API credits when
   afterburn                 pick up this folder's latest conversation
   afterburn "do this"       same, and start on it right away
   afterburn new ["do this"] a fresh conversation
-  afterburn list            recent conversations here (then --resume ID)
+  afterburn next            pick up the next conversation the limit stopped, in any folder
+  afterburn list            what the limit stopped, and recent ones here (then --resume ID)
+  afterburn review          stand in for automatic PR reviews that failed
+      [PR ...]              these ones, by URL or number
+      --watch               keep looking every 5 minutes; --yes do not ask; --dry-run do not post
   afterburn cost            burned and left
   afterburn balance 82.50   tell it what the Console shows
   afterburn setup           API key, and a notification when the limit hits
@@ -30,7 +35,11 @@ const HELP = () => t(`afterburn — keep working on your Claude API credits when
   afterburn                 接續這個資料夾最近的對話
   afterburn "做這件事"       同上，並直接開始做
   afterburn new ["做這件事"] 開新對話
-  afterburn list            這裡最近的對話（再用 --resume ID）
+  afterburn next            接下一個被用量卡住的對話，不限資料夾
+  afterburn list            被用量卡住的，以及這裡最近的對話（再用 --resume ID）
+  afterburn review          自動審查沒跑成的 PR，用陽春版補審
+      [PR ...]              指定 PR 網址或編號
+      --watch               每 5 分鐘看一次；--yes 不用問；--dry-run 只看不留言
   afterburn cost            燒多少、剩多少
   afterburn balance 82.50   告訴它 Console 上顯示的餘額
   afterburn setup           設定 API key，以及用量用完時的通知
@@ -105,6 +114,7 @@ async function main() {
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' }, all: { type: 'boolean' },
       model: { type: 'string' }, effort: { type: 'string' }, mode: { type: 'string' }, resume: { type: 'string' },
       reserve: { type: 'string' }, 'balance-file': { type: 'string' }, 'no-hook': { type: 'boolean' },
+      watch: { type: 'boolean' }, yes: { type: 'boolean', short: 'y' }, 'dry-run': { type: 'boolean' },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -126,23 +136,36 @@ async function main() {
       return console.log(report(null));
     }
     case 'list': {
+      for (const s of await waiting()) console.log(`${s.id}  ${c.yellow(t('stopped by the limit', '用量用完停下'))}  ${s.title}  ${c.dim(s.cwd)}`);
       for (const s of await recent(cwd)) console.log(`${s.id}  ${c.dim(new Date(s.at).toLocaleString())}  ${s.title}`);
       return;
     }
   }
+  if (cmd === 'review') {
+    if (!getKey()) await setup(o);
+    process.exitCode = await review({ key: getKey(), targets: rest, watch: o.watch, yes: o.yes, dryRun: o['dry-run'], all: o.all, model: o.model, effort: o.effort });
+    return;
+  }
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error(t('afterburn needs a terminal.', 'afterburn 要在終端機裡執行。'));
   if (!getKey()) await setup(o);
   const fresh = cmd === 'new';
-  const words = (fresh ? rest : positionals).join(' ');
+  const next = cmd === 'next';
+  const words = (fresh || next ? rest : positionals).join(' ');
   let session = null;
   if (o.resume) {
     session = (await recent(cwd, 1000)).find((s) => s.id === o.resume);
     if (!session) throw new Error(t('No such conversation in this folder; see: afterburn list', '這個資料夾沒有這個對話，可以看 afterburn list'));
-  } else if (!fresh) session = await choose(cwd);
-  process.exitCode = await chat({
-    key: getKey(), cwd: session?.limited ? session.cwd : cwd, resume: session?.id, limited: session?.limited, title: session?.title,
-    firstPrompt: words || null, model: o.model ?? loadConfig().model, effort: o.effort ?? loadConfig().effort, mode: o.mode, all: o.all,
-  });
+  } else if (!fresh) {
+    session = await choose(cwd, { next });
+    if (next && !session) return console.log(t('Nothing is waiting.', '沒有卡住的對話。'));
+  }
+  try {
+    process.exitCode = await chat({
+      session,
+      key: getKey(), cwd: session?.limited ? session.cwd : cwd, resume: session?.id, limited: session?.limited, title: session?.title,
+      firstPrompt: words || null, model: o.model ?? loadConfig().model, effort: o.effort ?? loadConfig().effort, mode: o.mode, all: o.all,
+    });
+  } catch (e) { if (session) release(session); throw e; }
 }
 
 main().then(() => process.exit(process.exitCode ?? 0), (e) => { console.error(c.red(e.message)); process.exit(1); });

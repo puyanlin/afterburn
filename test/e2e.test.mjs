@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import xterm from '@xterm/headless';
 import { startFakeApi } from './fake-api.mjs';
 
@@ -21,6 +21,7 @@ function run(root, api, args, extra = {}) {
   const term = new xterm.Terminal({ cols: 100, rows: 40, allowProposedApi: true, scrollback: 1000 });
   const env = { ...process.env, LC_ALL: 'en_US.UTF-8', TERM: 'xterm-256color', AFTERBURN_HOME: join(root, 'home'), CLAUDE_CONFIG_DIR: join(root, 'claude'), AFTERBURN_API_KEY: KEY, AFTERBURN_BASE_URL: api.url, ANTHROPIC_API_KEY: 'sk-ant-the-wrong-one', ...extra };
   const child = spawn('python3', [PTY, '100', '40', process.execPath, BIN, ...args], { cwd: join(root, 'work'), env, stdio: ['pipe', 'pipe', 'inherit'] });
+  running.add(child);
   child.stdout.on('data', (d) => term.write(d));
   const exit = new Promise((r) => child.on('exit', r));
   const text = () => { const b = term.buffer.active; return Array.from({ length: b.length }, (_, i) => b.getLine(i).translateToString(true)).join('\n').trimEnd(); };
@@ -32,6 +33,9 @@ function run(root, api, args, extra = {}) {
   };
   return { type: (s) => child.stdin.write(s), see, text, exit };
 }
+
+const running = new Set();
+after(() => running.forEach((child) => child.kill()));
 
 const ledger = (root) => { const p = join(root, 'home', 'ledger.jsonl'); return existsSync(p) ? readFileSync(p, 'utf8').trim().split('\n').map(JSON.parse) : []; };
 
@@ -59,7 +63,7 @@ test('talk, approve a command, quit, then pick it up again without being asked a
     p = run(root, api, []);
     await p.see(/Picking up[\s\S]*Enter = carry on/);
     await new Promise((r) => setTimeout(r, 1500));
-    assert.equal(api.requests.length, before, 'opening it must cost nothing');
+    assert.deepEqual(api.requests.slice(before).map((r) => ({ main: r.main, model: r.body.model, max: r.body.max_tokens, say: JSON.stringify(r.body.messages).slice(-300) })), [], 'opening it must cost nothing');
     p.type('\r');
     out = await p.see(/— \$0\.42/);
     assert.match(out, /burned \$0\.42 today \$1\.26 │ left \$48\.74/);

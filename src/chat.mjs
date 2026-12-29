@@ -1,7 +1,9 @@
 // One interactive conversation, paid by the API key.
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { markClosed, markOpen, release, waiting } from './handoff.mjs';
 import { balance, leftText, record, report, setBalance, spendable, spentToday } from './money.mjs';
 import { Markdown, resultPreview, toolDetail, toolLine } from './render.mjs';
+import { stalledReviews } from './review.mjs';
 import { Screen } from './screen.mjs';
 import { c, clean, loadConfig, t, usd } from './util.mjs';
 
@@ -38,7 +40,7 @@ export function pickAnswer(text, question) {
   return text;
 }
 
-export async function chat({ key, cwd, resume, limited, title, firstPrompt, model, effort, mode, all }) {
+export async function chat({ key, cwd, resume, limited, title, firstPrompt, model, effort, mode, all, session }) {
   const reserve = all ? 0 : loadConfig().reserveUsd;
   const meter = new Meter();
   const md = new Markdown();
@@ -58,6 +60,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
   let turnAsk = Promise.resolve();
   let leaving = 0;
   let failure = null;
+  let capped = false;
 
   async function* messages() {
     while (open) {
@@ -71,6 +74,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
 
   const limit = spendable(balance(), reserve);
   if (limit <= 0) {
+    if (session) release(session);
     console.log(`${report(null)}\n${c.red(t('Nothing left to burn above the reserve.', '已經到保留額度，不再燒了。'))} ${c.dim(t('--all uses the reserve too.', '加 --all 可以連保留的也用掉。'))}`);
     return 1;
   }
@@ -113,7 +117,16 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
     },
     onClose: leave,
   });
-  const ticker = setInterval(status, 1000);
+  const ticker = setInterval(() => {
+    status();
+    // Other windows spend from the same balance while this one works.
+    if (busy && !capped && spendable(balance(), reserve) <= 0) {
+      capped = true;
+      screen.print(c.red(t('The windows together reached the reserve.', '幾個視窗加起來已經到保留額度了。')));
+      stop();
+    }
+  }, 1000);
+  markOpen([resume].filter(Boolean));
 
   screen.print(`${c.bold('afterburn')} ${c.dim(t('· Powered by Claude · billed to your API key', '· Powered by Claude · 花的是你的 API 額度'))}`);
   screen.print(c.dim(cwd));
@@ -127,6 +140,15 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
     begin();
   }
   status();
+  guide().catch(() => {});
+
+  /** What else the limit stopped, and how to get it going. Free: only looks at files and GitHub. */
+  async function guide() {
+    const others = await waiting();
+    if (others.length) screen.print(c.yellow(t(`${others.length} more conversation(s) stopped too. In a new tab: afterburn next`, `還有 ${others.length} 個對話也停了，開新分頁打：afterburn next`)) + others.slice(0, 5).map((s) => `\n${c.dim(`  ${s.title} · ${clean(s.cwd)}`)}`).join(''));
+    const prs = await stalledReviews();
+    if (prs.length) screen.print(c.yellow(t(`Automatic review failed on ${prs.length} PR(s). A simpler review can stand in. In a new tab: afterburn review`, `有 ${prs.length} 個 PR 的自動審查沒跑成，我可以用陽春版補審，開新分頁打：afterburn review`)) + prs.slice(0, 5).map((p) => `\n${c.dim(`  ${p.repo}#${p.number} ${p.title}`)}`).join(''));
+  }
 
   function begin() {
     ready = true;
@@ -253,6 +275,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
   function show(m) {
     if (m.type === 'system' && m.subtype === 'init') {
       sessionId = m.session_id;
+      markOpen([resume, sessionId].filter(Boolean));
       shown = { model: m.model, mode: m.permissionMode };
       if (m.apiKeySource !== 'ANTHROPIC_API_KEY') { failure = new Error(`API key source changed to ${m.apiKeySource}`); leave(); }
       return;
@@ -314,6 +337,8 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
     clearInterval(ticker);
     clearTimeout(leaving);
     screen.close();
+    markClosed();
+    if (session && !started) release(session);
   }
   if (failure) console.error(c.red(clean(failure.message)));
   console.log(report(meter.spent));

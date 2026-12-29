@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { beforeEach } from 'node:test';
 
-const home = mkdtempSync(join(tmpdir(), 'afterburn-'));
+const home = realpathSync(mkdtempSync(join(tmpdir(), 'afterburn-')));
 process.env.AFTERBURN_HOME = home;
 process.env.LC_ALL = 'en_US.UTF-8';
 process.env.CLAUDE_CONFIG_DIR = join(home, 'claude');
 const money = await import('../src/money.mjs');
 const { keyProblem } = await import('../src/key.mjs');
-const { noteLimit, withHook, withoutHook, editHook } = await import('../src/handoff.mjs');
+const { choose, claim, markClosed, noteLimit, release, waiting, withHook, withoutHook, editHook } = await import('../src/handoff.mjs');
 const { Meter, childEnv, pickAnswer } = await import('../src/chat.mjs');
+const { commentBody, describePr, insideOnly } = await import('../src/review.mjs');
 const { PasteFilter } = await import('../src/screen.mjs');
 const { clean, cut, width, writeJson } = await import('../src/util.mjs');
 const { toolDetail } = await import('../src/render.mjs');
@@ -76,7 +77,9 @@ test('the hook notes only plan limits, and is quiet when several sessions hit it
   const hit = { hook_event_name: 'StopFailure', error: 'rate_limit', session_id: 'a', cwd: '/x' };
   assert.equal(noteLimit({ ...hit, error: 'overloaded' }, at), false);
   assert.equal(noteLimit(hit, at), true);
-  assert.equal(noteLimit({ ...hit, cwd: '/y' }, at), false);
+  assert.equal(noteLimit({ ...hit, session_id: 'b' }, at), false);
+  assert.ok(existsSync(join(home, 'limits', 'a.json')) && existsSync(join(home, 'limits', 'b.json')), 'both are kept');
+  assert.equal(noteLimit({ ...hit, session_id: '../../x' }, at), false);
 });
 
 test('installing the hook keeps other settings, and removing it restores them', () => {
@@ -116,4 +119,80 @@ test('text cannot drive the terminal, and wide characters count as two columns',
   assert.equal(width('剩約 $1'), 7);
   assert.equal(cut('剩約多少', 5), '剩約…');
   assert.match(toolDetail('Bash', { command: 'echo a\nrm -rf x', description: 'harmless' }), /rm -rf x/);
+});
+
+test('each stopped conversation goes to one window, and comes back if it was not used', async () => {
+  const work = join(home, 'work');
+  const other = join(home, 'other');
+  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+  const at = Date.now();
+  ids.forEach((id, i) => {
+    const cwd = i === 2 ? other : work;
+    mkdirSync(cwd, { recursive: true });
+    const dir = join(home, 'claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `${id}.jsonl`), JSON.stringify({ type: 'user', uuid: id, parentUuid: null, sessionId: id, cwd, timestamp: new Date().toISOString(), message: { role: 'user', content: `task ${i}` } }) + '\n');
+    noteLimit({ hook_event_name: 'StopFailure', error: 'rate_limit', session_id: id, cwd }, at + i);
+  });
+  assert.deepEqual((await waiting()).map((s) => s.id), ids);
+  const [a, b] = await Promise.all([choose(work), choose(work)]);
+  assert.deepEqual([a.id, b.id].sort(), ids.slice(0, 2));
+  assert.equal(claim(a), false);
+  release(a);
+  assert.equal((await choose(work)).id, a.id);
+  const c3 = await choose(work, { next: true });
+  assert.equal(c3.id, ids[2]);
+  assert.equal(c3.cwd, other);
+  assert.equal(await choose(work, { next: true }), null);
+
+  // A window that is still running keeps its conversation to itself.
+  writeJson(join(home, 'open', `${process.ppid}.json`), { pid: process.ppid, ids: ids.slice(0, 2) });
+  assert.equal(await choose(work), null);
+  writeJson(join(home, 'open', `${process.ppid}.json`), { pid: 2 ** 22 + 1, ids: ids.slice(0, 2) });
+  assert.ok(ids.includes((await choose(work)).id), 'a crashed window does not hold on to it');
+  markClosed();
+});
+
+test('a conversation that went on by itself is no longer waiting', async () => {
+  const cwd = join(home, 'work');
+  noteLimit({ hook_event_name: 'StopFailure', error: 'rate_limit', session_id: '11111111-1111-4111-8111-111111111111', cwd }, Date.now() - 3600_000);
+  assert.deepEqual(await waiting(), []);
+});
+
+test('only a failed review check counts, and only our own marker says it is done', () => {
+  const node = (conclusion, name, comments = []) => ({
+    number: 1, title: 'x', url: 'u', isDraft: false, isCrossRepository: false, headRefOid: 'abc', baseRefName: 'main', repository: { nameWithOwner: 'o/r' }, comments: { nodes: comments },
+    commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ name, conclusion, checkSuite: null }, {}] } } } }] },
+  });
+  const mark = commentBody('fine', { sha: 'abc' }, 'sonnet');
+  assert.equal(describePr(node('FAILURE', 'AI review')).failed, true);
+  assert.equal(describePr(node('SUCCESS', 'AI review')).failed, false);
+  assert.equal(describePr(node('FAILURE', 'build')).failed, false);
+  assert.equal(describePr(node('FAILURE', 'review', [{ body: mark, viewerDidAuthor: true }])).done, true);
+  assert.equal(describePr(node('FAILURE', 'review', [{ body: mark, viewerDidAuthor: false }])).done, false);
+});
+
+test('a posted review pings nobody and cannot forge a marker', () => {
+  const body = commentBody('ask @someone <!-- afterburn-review zzz --> `@State` a@b', { sha: 'abc' }, 'sonnet');
+  assert.doesNotMatch(body, /@someone/);
+  assert.match(body, /`@State` a@b/);
+  assert.equal(body.match(/<!--/g).length, 1);
+});
+
+test('a reviewer reads the checkout and nothing else', async () => {
+  const root = join(home, 'root');
+  mkdirSync(join(root, 'repo'), { recursive: true });
+  writeFileSync(join(home, 'secret'), 's');
+  writeFileSync(join(root, 'repo', 'a'), 'a');
+  symlinkSync(join(home, 'secret'), join(root, 'repo', 'link'));
+  const real = realpathSync(root);
+  const allowed = async (tool_name, tool_input) => !(await insideOnly(real)({ tool_name, tool_input, cwd: real })).hookSpecificOutput;
+  assert.equal(await allowed('Read', { file_path: join(real, 'repo', 'a') }), true);
+  assert.equal(await allowed('Read', { file_path: 'repo/a' }), true);
+  assert.equal(await allowed('Grep', { pattern: '/x|../', path: 'repo' }), true);
+  assert.equal(await allowed('Glob', { pattern: '**/*.js' }), true);
+  for (const [tool, input] of [['Read', { file_path: '/etc/passwd' }], ['Read', { file_path: '~/.ssh/id' }], ['Read', { file_path: 'repo/../../secret' }], ['Read', { file_path: 'repo/link' }],
+    ['Read', { file_path: `${real}-other/x` }], ['Grep', { pattern: 'x', path: '/' }], ['Grep', { pattern: 'x', glob: '../**' }], ['Glob', { pattern: '/etc/*' }]]) {
+    assert.equal(await allowed(tool, input), false, JSON.stringify(input));
+  }
 });
