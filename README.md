@@ -15,6 +15,10 @@ Claude Max, Ultra and Team plans include [monthly API credits](https://platform.
 - **Many sessions at once.** Every conversation the limit stops is queued. Each window takes a different one, and all windows count against the same balance.
 - **PR reviews keep going.** Automatic reviews on a plan token stop with the plan. `afterburn review` stands in for them.
 
+![afterburn editing this README to add this picture](docs/self.png)
+
+*afterburn adding this very picture to its own README.*
+
 ## Install
 
 Node.js 22 or newer. Tested on macOS; on Linux, put the key in `AFTERBURN_API_KEY`.
@@ -83,7 +87,7 @@ Settings and the spending log are in `~/.config/afterburn`. Nothing is sent anyw
 
 `npm test` runs everything against a fake API in a pseudo-terminal, so it costs nothing (needs Python 3).
 
-The pictures are the real program on made-up projects: `node docs/screenshots.mjs` makes them again (macOS with Google Chrome).
+Except `self.png`, the pictures are the real program on made-up projects: `node docs/screenshots.mjs` makes them again (macOS with Google Chrome).
 
 MIT. Independent project, not affiliated with Anthropic. Powered by Claude.
 
@@ -103,6 +107,10 @@ Claude Max、Ultra、Team 每月送的 API credit 不能用在 Claude Code，但
 - **會停手**：預設留 $10 給同一筆額度上的其他程式，用 `afterburn reserve 20` 改，`0` 就是用到完。對話中也能打 `/reserve 20`：調高馬上生效，調低要重開才生效。
 - **多個 session**：被用量卡住的對話會排隊，每開一個分頁打 `afterburn next` 就接下一個，不會重複；所有視窗一起算額度。
 - **PR 審查不停擺**：`afterburn review` 找出自動審查失敗的 PR，用唯讀的陽春版補審，再用 `gh` 留一則留言。加 `--watch` 會每 5 分鐘自動看一次。
+
+![afterburn 正在編輯這份 README，加入這張圖](docs/self.png)
+
+*afterburn 正在把這張圖加進自己的 README。*
 
 其他也停下來的對話和 PR，打開時會列出來：
 
