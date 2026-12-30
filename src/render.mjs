@@ -1,4 +1,4 @@
-import { c, clean, cut } from './util.mjs';
+import { c, clean, cut, tilde } from './util.mjs';
 
 /** Light Markdown: enough to read comfortably, one line at a time. */
 export class Markdown {
@@ -13,8 +13,10 @@ export class Markdown {
 }
 
 /** What a tool is about to do, in one line. */
-export function toolLine(name, input = {}, max = 160) {
-  const main = input.command ?? input.file_path ?? input.notebook_path ?? input.pattern ?? input.url ?? input.query ?? input.skill ?? input.description ?? JSON.stringify(input);
+export function toolLine(name, input = {}, { cwd = '', max = 160 } = {}) {
+  const path = input.file_path ?? input.notebook_path;
+  const short = typeof path === 'string' && cwd && path.startsWith(cwd + '/') ? path.slice(cwd.length + 1) : tilde(path);
+  const main = input.command ?? short ?? input.pattern ?? input.url ?? input.query ?? input.skill ?? input.description ?? JSON.stringify(input);
   return `${c.bold(clean(name))} ${c.dim(cut(clean(main).replace(/\s*\n\s*/g, ' ⏎ '), max))}`;
 }
 

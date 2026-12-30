@@ -40,6 +40,8 @@ export function pickAnswer(text, question) {
   return text;
 }
 
+const EDITS = ['Edit', 'Write', 'NotebookEdit'];
+
 export async function chat({ key, cwd, resume, limited, title, firstPrompt, model, effort, mode, all, session }) {
   // The SDK's own cap is fixed at the start, so a higher reserve applies at once and a lower one next time.
   const startReserve = loadConfig().reserveUsd;
@@ -63,6 +65,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
   let leaving = 0;
   let failure = null;
   let capped = false;
+  const edits = new Set();
 
   async function* messages() {
     while (open) {
@@ -320,7 +323,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
     }
     if (m.type === 'assistant') {
       for (const b of m.message.content) {
-        if (b.type === 'tool_use') { flush(); screen.print(`${nested ? '    ' : ''}${c.cyan('●')} ${toolLine(b.name, b.input)}`); }
+        if (b.type === 'tool_use') { flush(); screen.print(`${nested ? '    ' : ''}${c.cyan('●')} ${toolLine(b.name, b.input, { cwd })}`); if (EDITS.includes(b.name)) edits.add(b.id); }
         // Errors arrive whole, without having been streamed; the result repeats them.
         else if (b.type === 'text' && !nested && !streamed && !m.error) screen.print(b.text.split('\n').map((l) => md.line(l)).join('\n'));
       }
@@ -329,6 +332,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
     if (m.type === 'user' && !nested && Array.isArray(m.message.content)) {
       for (const b of m.message.content) {
         if (b.type !== 'tool_result') continue;
+        if (edits.delete(b.tool_use_id) && !b.is_error) continue; // "updated successfully" says nothing new
         const text = resultPreview(b.content, b.is_error ? 8 : 3);
         if (text) screen.print((b.is_error ? c.red : c.dim)(text));
       }

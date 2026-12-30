@@ -16,7 +16,7 @@ const { commentBody, describePr, insideOnly } = await import('../src/review.mjs'
 const { PasteFilter } = await import('../src/screen.mjs');
 const util = await import('../src/util.mjs');
 const { clean, cut, tilde, width, writeJson } = util;
-const { toolDetail } = await import('../src/render.mjs');
+const { toolDetail, toolLine } = await import('../src/render.mjs');
 
 const now = new Date('2026-12-30T12:00:00+08:00');
 const hoursAgo = (h) => new Date(now - h * 3600_000);
@@ -129,6 +129,14 @@ test('choices by number, several numbers, or free text', () => {
 
 test('folders are shown from ~, and only when they are really inside it', () => {
   assert.deepEqual(['/u/me', '/u/me/a', '/u/meg/a', '/x'].map((p) => tilde(p, '/u/me')), ['~', '~/a', '/u/meg/a', '/x']);
+});
+
+test('a tool line shows short paths, but an approval shows the exact one', () => {
+  const input = { file_path: '/u/me/app/src/a.js', old_string: 'a', new_string: 'b' };
+  assert.match(toolLine('Edit', input, { cwd: '/u/me/app' }), /\[2msrc\/a\.js\x1b/);
+  assert.match(toolLine('Edit', input, { cwd: '/u/me/ap' }), /\[2m\/u\/me\/app\/src\/a\.js/);
+  assert.match(toolLine('Bash', { command: 'ls' }, { cwd: '/u' }), /\[2mls/);
+  assert.match(toolDetail('Edit', input), /^\/u\/me\/app\/src\/a\.js\n/);
 });
 
 test('text cannot drive the terminal, and wide characters count as two columns', () => {
