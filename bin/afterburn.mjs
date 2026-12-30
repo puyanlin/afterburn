@@ -16,7 +16,6 @@ const HELP = () => t(`afterburn — keep working on your Claude API credits when
   afterburn                 pick up this folder's latest conversation
   afterburn "do this"       same, and start on it right away
   afterburn new ["do this"] a fresh conversation
-  afterburn next            pick up the next conversation the limit stopped, in any folder
   afterburn list            what the limit stopped, and recent ones here (then --resume ID)
   afterburn review          stand in for automatic PR reviews that failed
       [PR ...]              these ones, by URL or number
@@ -35,7 +34,6 @@ const HELP = () => t(`afterburn — keep working on your Claude API credits when
   afterburn                 接續這個資料夾最近的對話
   afterburn "做這件事"       同上，並直接開始做
   afterburn new ["做這件事"] 開新對話
-  afterburn next            接下一個被用量卡住的對話，不限資料夾
   afterburn list            被用量卡住的，以及這裡最近的對話（再用 --resume ID）
   afterburn review          自動審查沒跑成的 PR，用陽春版補審
       [PR ...]              指定 PR 網址或編號

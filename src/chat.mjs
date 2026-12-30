@@ -150,7 +150,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
   /** What else the limit stopped, and how to get it going. Free: only looks at files and GitHub. */
   async function guide() {
     const others = await waiting();
-    if (others.length) screen.print(c.yellow(t(`${others.length} more conversation(s) stopped too. In a new tab: afterburn next`, `還有 ${others.length} 個對話也停了，開新分頁打：afterburn next`)) + others.slice(0, 5).map((s) => `\n${c.dim(`  ${s.title} · ${clean(tilde(s.cwd))}`)}`).join(''));
+    if (others.length) screen.print(c.yellow(t(`${others.length} more conversation(s) stopped too. Run afterburn in these folders:`, `還有 ${others.length} 個對話也停了，到這些資料夾打 afterburn 就能接回來：`)) + others.slice(0, 5).map((s) => `\n${c.dim(`  ${s.title} · ${clean(tilde(s.cwd))}`)}`).join(''));
     const prs = await stalledReviews();
     if (prs.length) screen.print(c.yellow(t(`Automatic review failed on ${prs.length} PR(s). A simpler review can stand in. In a new tab: afterburn review`, `有 ${prs.length} 個 PR 的自動審查沒跑成，我可以用陽春版補審，開新分頁打：afterburn review`)) + prs.slice(0, 5).map((p) => `\n${c.dim(`  ${p.repo}#${p.number} ${p.title}`)}`).join(''));
   }
