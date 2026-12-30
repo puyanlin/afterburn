@@ -9,6 +9,7 @@ Claude Max, Ultra and Team plans include [monthly API credits](https://platform.
 ![afterburn picks up a conversation the plan limit stopped, runs gh, and shows what was burned and what is left](docs/chat.png)
 
 - **Nothing to explain twice.** It opens a copy of this folder's latest Claude Code conversation, with your `CLAUDE.md`, memory, skills, MCP servers, hooks and permission mode. When your plan resets, `claude --resume` takes you back with everything that was done.
+- **Your installed skills come along.** In real use, many of the skills already installed in Claude Code work here as they are, with nothing to reinstall.
 - **Burned and left, always on screen.** Per reply, this run, today, and what remains.
 - **It cannot spend the wrong money.** Before the first message it checks that your key is the one in use, and stops if not. Opening a conversation costs nothing.
 - **It stops in time.** It keeps a reserve for your other apps on the same credits: $10 unless you say otherwise (`afterburn reserve 20`, or `0` for none).
@@ -99,6 +100,7 @@ Claude Max、Ultra、Team 每月送的 API credit 不能用在 Claude Code，但
 ![afterburn 接續被用量卡住的對話，用 gh 做事，並顯示燒多少、剩多少](docs/chat-zh.png)
 
 - **不用重講一遍**：自動接續這個資料夾最近的對話，`CLAUDE.md`、記憶、skill、MCP、hook、權限模式都沿用。用量恢復後，用 `claude --resume` 接回去。
+- **裝好的 skill 直接流用**：在 Claude Code 裝好的 skill，實測很多都能直接用，不用重裝。
 - **燒多少、剩多少一直在畫面上**：每次回覆、本次、今天、剩餘。
 - **不會花錯錢**：送出第一句話前先確認用的是你的 key，不對就停。打開對話不花錢。
 - **會停手**：預設留 $10 給同一筆額度上的其他程式，用 `afterburn reserve 20` 改，`0` 就是用到完。對話中也能打 `/reserve 20`：調高馬上生效，調低要重開才生效。
