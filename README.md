@@ -12,7 +12,7 @@ Claude Max, Ultra and Team plans include [monthly API credits](https://platform.
 - **Burned and left, always on screen.** Per reply, this run, today, and what remains.
 - **It cannot spend the wrong money.** Before the first message it checks that your key is the one in use, and stops if not. Opening a conversation costs nothing.
 - **It stops in time.** It keeps a reserve for your other apps on the same credits: $10 unless you say otherwise (`afterburn reserve 20`, or `0` for none).
-- **Many sessions at once.** Every conversation the limit stops is queued. Each window takes a different one, and all windows count against the same balance.
+- **Many sessions at once.** Run `afterburn` in each stopped conversation's folder. No two windows get the same one, and all windows count against the same balance.
 - **PR reviews keep going.** Automatic reviews on a plan token stop with the plan. `afterburn review` stands in for them.
 
 ![afterburn editing this README to add this picture](docs/self.png)
@@ -39,7 +39,6 @@ afterburn setup
 | `afterburn` | pick up this folder's latest conversation |
 | `afterburn "do this"` | same, and start right away |
 | `afterburn new` | a fresh conversation |
-| `afterburn next` | the next conversation the limit stopped, in any folder |
 | `afterburn list`, `--resume ID` | pick another one |
 | `afterburn review` | stand in for failed automatic PR reviews |
 | `afterburn cost` | burned and left |
@@ -50,11 +49,9 @@ Inside: Esc stops the work, Shift+Tab changes the permission mode, `/help` lists
 
 ## Several sessions
 
-When the limit hits, every open conversation stops. The hook notes each one, and afterburn tells you how many are still waiting: open a tab per conversation and run `afterburn next`. A conversation goes to one window only, and goes back in the queue if you close it unused. Conversations that carried on by themselves drop out.
+When the limit hits, every open conversation stops. The hook notes each one: open a tab in its folder and run `afterburn`. A conversation goes to one window only, and goes back in the queue if you close it unused. Conversations that carried on by themselves drop out.
 
 A higher reserve applies to open windows from their next message; a lower one when you reopen them. Windows see each other's finished turns, so together they can pass the reserve by what is still in progress. (Without the hook there is no queue; `afterburn` still picks up the latest conversation.)
-
-![afterburn lists the other stopped conversations and a pull request whose automatic review failed](docs/sessions.png)
 
 ## Pull request reviews
 
@@ -105,16 +102,12 @@ Claude Max、Ultra、Team 每月送的 API credit 不能用在 Claude Code，但
 - **燒多少、剩多少一直在畫面上**：每次回覆、本次、今天、剩餘。
 - **不會花錯錢**：送出第一句話前先確認用的是你的 key，不對就停。打開對話不花錢。
 - **會停手**：預設留 $10 給同一筆額度上的其他程式，用 `afterburn reserve 20` 改，`0` 就是用到完。對話中也能打 `/reserve 20`：調高馬上生效，調低要重開才生效。
-- **多個 session**：被用量卡住的對話會排隊，每開一個分頁打 `afterburn next` 就接下一個，不會重複；所有視窗一起算額度。
+- **多個 session**：好幾個對話同時停住時，到各自的資料夾打 `afterburn` 就能接回來，不會重複；所有視窗一起算額度。
 - **PR 審查不停擺**：`afterburn review` 找出自動審查失敗的 PR，用唯讀的陽春版補審，再用 `gh` 留一則留言。加 `--watch` 會每 5 分鐘自動看一次。
 
 ![afterburn 正在編輯這份 README，加入這張圖](docs/self.png)
 
 *afterburn 正在把這張圖加進自己的 README。*
-
-其他也停下來的對話和 PR，打開時會列出來：
-
-![列出其他停下來的對話，以及自動審查沒跑成的 PR](docs/sessions-zh.png)
 
 補審會先問一次，再到 PR 留言：
 
