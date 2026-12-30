@@ -6,17 +6,7 @@
 
 Claude Max, Ultra and Team plans include [monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers). They cover the Claude Agent SDK but not Claude Code, and they expire every month. afterburn is a small terminal agent on the official [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) that spends them on the work you were already doing.
 
-```
-Picking up: Fix the login redirect
-Enter = carry on from where the limit hit · or type · /new = start fresh · /help
-› 
-● Bash gh pr checks 42
-  All checks were successful
-The redirect is fixed and the checks pass.
-— $0.42 · 38s
-burned $0.42 today $1.26 │ left $78.74/$100 ████████░░ │ opus-5-6 auto
-› 
-```
+![afterburn picks up a conversation the plan limit stopped, runs gh, and shows what was burned and what is left](docs/chat.png)
 
 - **Nothing to explain twice.** It opens a copy of this folder's latest Claude Code conversation, with your `CLAUDE.md`, memory, skills, MCP servers, hooks and permission mode. When your plan resets, `claude --resume` takes you back with everything that was done.
 - **Burned and left, always on screen.** Per reply, this run, today, and what remains.
@@ -60,6 +50,8 @@ When the limit hits, every open conversation stops. The hook notes each one, and
 
 A higher reserve applies to open windows from their next message; a lower one when you reopen them. Windows see each other's finished turns, so together they can pass the reserve by what is still in progress. (Without the hook there is no queue; `afterburn` still picks up the latest conversation.)
 
+![afterburn lists the other stopped conversations and a pull request whose automatic review failed](docs/sessions.png)
+
 ## Pull request reviews
 
 `afterburn review` needs the [GitHub CLI](https://cli.github.com). It finds your own open PRs where a check with "review" in its name failed on the latest commit, asks once, then reviews each and leaves one comment.
@@ -69,6 +61,8 @@ A higher reserve applies to open windows from their next message; a lower one wh
 - It is deliberately plain: one comment, no inline notes, and it does not turn the failed check green.
 - It only reads. The PR is checked out into a temporary folder, the model gets Read, Grep and Glob inside that folder, and nothing from the PR is run.
 - Defaults: Sonnet, medium effort, at most $2 per PR. Change with `--model`, `--effort`, or `reviewModel`, `reviewEffort`, `reviewMaxUsd` in the config file.
+
+![afterburn review asks once, reviews the pull request and leaves a comment](docs/review.png)
 
 ## How "left" works
 
@@ -89,6 +83,8 @@ Settings and the spending log are in `~/.config/afterburn`. Nothing is sent anyw
 
 `npm test` runs everything against a fake API in a pseudo-terminal, so it costs nothing (needs Python 3).
 
+The pictures are the real program on made-up projects: `node docs/screenshots.mjs` makes them again (macOS with Google Chrome).
+
 MIT. Independent project, not affiliated with Anthropic. Powered by Claude.
 
 ---
@@ -99,12 +95,22 @@ MIT. Independent project, not affiliated with Anthropic. Powered by Claude.
 
 Claude Max、Ultra、Team 每月送的 API credit 不能用在 Claude Code，但可以用在 Agent SDK，沒用完也不累積。afterburn 是建在官方 Agent SDK 上的小型終端機 agent，讓這筆額度接手你做到一半的事。
 
+![afterburn 接續被用量卡住的對話，用 gh 做事，並顯示燒多少、剩多少](docs/chat-zh.png)
+
 - **不用重講一遍**：自動接續這個資料夾最近的對話，`CLAUDE.md`、記憶、skill、MCP、hook、權限模式都沿用。用量恢復後，用 `claude --resume` 接回去。
 - **燒多少、剩多少一直在畫面上**：每次回覆、本次、今天、剩餘。
 - **不會花錯錢**：送出第一句話前先確認用的是你的 key，不對就停。打開對話不花錢。
 - **會停手**：預設留 $10 給同一筆額度上的其他程式，用 `afterburn reserve 20` 改，`0` 就是用到完。對話中也能打 `/reserve 20`：調高馬上生效，調低要重開才生效。
 - **多個 session**：被用量卡住的對話會排隊，每開一個分頁打 `afterburn next` 就接下一個，不會重複；所有視窗一起算額度。
 - **PR 審查不停擺**：`afterburn review` 找出自動審查失敗的 PR，用唯讀的陽春版補審，再用 `gh` 留一則留言。加 `--watch` 會每 5 分鐘自動看一次。
+
+其他也停下來的對話和 PR，打開時會列出來：
+
+![列出其他停下來的對話，以及自動審查沒跑成的 PR](docs/sessions-zh.png)
+
+補審會先問一次，再到 PR 留言：
+
+![afterburn review 補審並留言](docs/review-zh.png)
 
 ```bash
 npm install -g github:puyanlin/afterburn

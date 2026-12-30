@@ -9,7 +9,7 @@ import { choose, editHook, noteLimit, notify, recent, release, waiting, settings
 import { checkKey, deleteKey, getKey, keyProblem, saveKey } from '../src/key.mjs';
 import { review } from '../src/review.mjs';
 import { report, reserveText, setBalance, setReserve } from '../src/money.mjs';
-import { c, file, loadConfig, readJson, t, writeJson } from '../src/util.mjs';
+import { c, file, loadConfig, readJson, t, tilde, writeJson } from '../src/util.mjs';
 
 const HELP = () => t(`afterburn — keep working on your Claude API credits when the plan limit is used up
 
@@ -135,7 +135,7 @@ async function main() {
       if (rest[0] !== undefined && !setReserve(rest[0])) throw new Error('afterburn reserve 20');
       return console.log(reserveText());
     case 'list': {
-      for (const s of await waiting()) console.log(`${s.id}  ${c.yellow(t('stopped by the limit', '用量用完停下'))}  ${s.title}  ${c.dim(s.cwd)}`);
+      for (const s of await waiting()) console.log(`${s.id}  ${c.yellow(t('stopped by the limit', '用量用完停下'))}  ${s.title}  ${c.dim(tilde(s.cwd))}`);
       for (const s of await recent(cwd)) console.log(`${s.id}  ${c.dim(new Date(s.at).toLocaleString())}  ${s.title}`);
       return;
     }

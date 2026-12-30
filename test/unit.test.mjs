@@ -15,7 +15,7 @@ const { Meter, childEnv, pickAnswer } = await import('../src/chat.mjs');
 const { commentBody, describePr, insideOnly } = await import('../src/review.mjs');
 const { PasteFilter } = await import('../src/screen.mjs');
 const util = await import('../src/util.mjs');
-const { clean, cut, width, writeJson } = util;
+const { clean, cut, tilde, width, writeJson } = util;
 const { toolDetail } = await import('../src/render.mjs');
 
 const now = new Date('2026-12-30T12:00:00+08:00');
@@ -125,6 +125,10 @@ test('choices by number, several numbers, or free text', () => {
   assert.equal(pickAnswer('2', { ...q, multiSelect: false }), 'B');
   assert.equal(pickAnswer('something else', q), 'something else');
   assert.equal(pickAnswer('9', q), '9');
+});
+
+test('folders are shown from ~, and only when they are really inside it', () => {
+  assert.deepEqual(['/u/me', '/u/me/a', '/u/meg/a', '/x'].map((p) => tilde(p, '/u/me')), ['~', '~/a', '/u/meg/a', '/x']);
 });
 
 test('text cannot drive the terminal, and wide characters count as two columns', () => {

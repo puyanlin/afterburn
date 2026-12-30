@@ -5,7 +5,7 @@ import { balance, leftText, record, report, setBalance, spendable, spentToday, r
 import { Markdown, resultPreview, toolDetail, toolLine } from './render.mjs';
 import { stalledReviews } from './review.mjs';
 import { Screen } from './screen.mjs';
-import { c, clean, loadConfig, t, usd } from './util.mjs';
+import { c, clean, loadConfig, t, usd, tilde } from './util.mjs';
 
 const MODES = ['default', 'acceptEdits', 'auto', 'plan'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -131,9 +131,9 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
   markOpen([resume].filter(Boolean));
 
   screen.print(`${c.bold('afterburn')} ${c.dim(t('· Powered by Claude · billed to your API key', '· Powered by Claude · 花的是你的 API 額度'))}`);
-  screen.print(c.dim(cwd));
+  screen.print(c.dim(clean(tilde(cwd))));
   if (resume) {
-    screen.print(`${t('Picking up', '接著做')}：${c.bold(title)}`);
+    screen.print(`${t('Picking up: ', '接著做：')}${c.bold(title)}`);
     screen.print(c.dim(t(`Enter = carry on${limited ? ' from where the limit hit' : ''} · or type · /new = start fresh · /help`, `直接按 Enter = ${limited ? '從用量用完的地方' : ''}繼續 · 或直接打字 · /new = 開新的 · /help`)));
     outbox.push({ text: '/cost', probe: true });
     wake();
@@ -147,7 +147,7 @@ export async function chat({ key, cwd, resume, limited, title, firstPrompt, mode
   /** What else the limit stopped, and how to get it going. Free: only looks at files and GitHub. */
   async function guide() {
     const others = await waiting();
-    if (others.length) screen.print(c.yellow(t(`${others.length} more conversation(s) stopped too. In a new tab: afterburn next`, `還有 ${others.length} 個對話也停了，開新分頁打：afterburn next`)) + others.slice(0, 5).map((s) => `\n${c.dim(`  ${s.title} · ${clean(s.cwd)}`)}`).join(''));
+    if (others.length) screen.print(c.yellow(t(`${others.length} more conversation(s) stopped too. In a new tab: afterburn next`, `還有 ${others.length} 個對話也停了，開新分頁打：afterburn next`)) + others.slice(0, 5).map((s) => `\n${c.dim(`  ${s.title} · ${clean(tilde(s.cwd))}`)}`).join(''));
     const prs = await stalledReviews();
     if (prs.length) screen.print(c.yellow(t(`Automatic review failed on ${prs.length} PR(s). A simpler review can stand in. In a new tab: afterburn review`, `有 ${prs.length} 個 PR 的自動審查沒跑成，我可以用陽春版補審，開新分頁打：afterburn review`)) + prs.slice(0, 5).map((p) => `\n${c.dim(`  ${p.repo}#${p.number} ${p.title}`)}`).join(''));
   }

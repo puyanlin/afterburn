@@ -38,6 +38,9 @@ export const c = { dim: sgr(2), bold: sgr(1), red: sgr(31), green: sgr(32), yell
 /** Text from the model, tools or files must not be able to drive the terminal. */
 export const clean = (s) => stripVTControlCharacters(String(s ?? '')).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').replace(/\t/g, '  ');
 
+/** A folder as people write it, and without the user name in it. */
+export const tilde = (path, home = homedir()) => (path === home || path?.startsWith(home + '/') ? `~${path.slice(home.length)}` : path);
+
 const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u;
 export const width = (s) => [...stripVTControlCharacters(s)].reduce((n, ch) => n + (WIDE.test(ch) ? 2 : 1), 0);
 /** Cuts plain text to a number of terminal columns. */
